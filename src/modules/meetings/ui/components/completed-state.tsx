@@ -11,8 +11,10 @@ import {
   FileVideoIcon,
   ClockFadingIcon,
   SparklesIcon,
+  CopyIcon,
 } from "lucide-react";
 
+import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { GeneratedAvatar } from "@/components/generated-avatar";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
@@ -95,6 +97,33 @@ export const CompletedState = ({ data }: Props) => {
       seekPendingTimestamp(video);
     }
   }, [activeTab, seekPendingTimestamp]);
+
+  const handleCopySummary = useCallback(async () => {
+    const summary = data.summary;
+
+    if (typeof summary !== "string" || summary.trim().length === 0) {
+      toast.error("There is no meeting summary to copy.");
+      return;
+    }
+
+    if (
+      typeof navigator === "undefined" ||
+      typeof navigator.clipboard?.writeText !== "function"
+    ) {
+      toast.error("Clipboard access is unavailable in this browser.");
+      return;
+    }
+
+    try {
+      // Copy the original Markdown source, not the rendered React Markdown.
+      await navigator.clipboard.writeText(summary);
+      toast.success("Meeting summary copied to clipboard.");
+    } catch {
+      toast.error(
+        "Could not copy the meeting summary. Check clipboard permissions and try again."
+      );
+    }
+  }, [data.summary]);
 
   const handleVideoError = () => {
     pendingSeekRef.current = null;
@@ -198,9 +227,21 @@ export const CompletedState = ({ data }: Props) => {
                 <p>{data.startedAt ? format(data.startedAt, "PPP") : ""}</p>
               </div>
 
-              <div className="flex gap-x-2 items-center">
-                <SparklesIcon className="size-4" />
-                <p>General summary</p>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex gap-x-2 items-center">
+                  <SparklesIcon className="size-4" />
+                  <p>General summary</p>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void handleCopySummary()}
+                  aria-label="Copy meeting summary as Markdown"
+                >
+                  <CopyIcon aria-hidden="true" />
+                  Copy summary
+                </Button>
               </div>
 
               <Badge
