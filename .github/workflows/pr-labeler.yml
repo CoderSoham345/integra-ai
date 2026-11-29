@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Apply WOCS and issue level labels
+      - name: Apply labels from linked issue and mandatory labels
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
@@ -43,22 +43,16 @@ jobs:
 
           ISSUE_DATA=$(gh api "repos/$REPO/issues/$ISSUE")
 
-          # Read issue labels
-          LEVEL=$(echo "$ISSUE_DATA" | jq -r '
-            [.labels[].name |
-              select(. == "level 1" or
-                     . == "level 2" or
-                     . == "level 3")
-            ] | first // empty
-          ')
+          # Read all labels attached to the linked issue
+          LABELS=$(echo "$ISSUE_DATA" | jq -r '[.labels[].name] | join(",")')
 
-          if [[ -n "$LEVEL" ]]; then
+          if [[ -n "$LABELS" ]]; then
             gh pr edit "$PR" --repo "$REPO" \
-              --add-label "$LEVEL"
+              --add-label "$LABELS"
 
-            echo "Applied label: $LEVEL"
+            echo "Applied issue labels: $LABELS"
           else
-            echo "No level label found on linked issue."
+            echo "No labels found on linked issue #$ISSUE."
           fi
 
           echo "PR labeling completed."
