@@ -32,6 +32,7 @@ interface Props {
 
 export const CompletedState = ({ data }: Props) => {
   const [activeTab, setActiveTab] = useState("summary");
+  const [currentTimeMs, setCurrentTimeMs] = useState<number | null>(null);
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const pendingSeekRef = useRef<number | null>(null);
@@ -50,6 +51,7 @@ export const CompletedState = ({ data }: Props) => {
         : targetSeconds;
 
       video.currentTime = seekTime;
+      setCurrentTimeMs(seekTime * 1000);
       pendingSeekRef.current = null;
     } catch {
       pendingSeekRef.current = null;
@@ -63,16 +65,14 @@ export const CompletedState = ({ data }: Props) => {
       return;
     }
 
-    if (
-      !Number.isFinite(timestampMs) ||
-      timestampMs < 0
-    ) {
+    if (!Number.isFinite(timestampMs) || timestampMs < 0) {
       toast.error("Invalid transcript timestamp.");
       return;
     }
 
     // Transcript timestamps are in milliseconds.
     pendingSeekRef.current = timestampMs / 1000;
+    setCurrentTimeMs(timestampMs);
 
     // Open the recording tab.
     setActiveTab("recording");
@@ -180,11 +180,12 @@ export const CompletedState = ({ data }: Props) => {
         <TabsContent value="transcript">
           <Transcript
             meetingId={data.id}
+            currentTimeMs={currentTimeMs}
             onTimestampClick={handleTimestampClick}
           />
         </TabsContent>
 
-        <TabsContent value="recording">
+        <TabsContent value="recording" forceMount>
           <div className="bg-white rounded-lg border px-4 py-5">
             {data.recordingUrl ? (
               <video
@@ -192,8 +193,15 @@ export const CompletedState = ({ data }: Props) => {
                 src={data.recordingUrl}
                 className="w-full rounded-lg"
                 controls
+                preload="metadata"
                 onLoadedMetadata={(event) =>
                   seekPendingTimestamp(event.currentTarget)
+                }
+                onTimeUpdate={(event) =>
+                  setCurrentTimeMs(event.currentTarget.currentTime * 1000)
+                }
+                onSeeked={(event) =>
+                  setCurrentTimeMs(event.currentTarget.currentTime * 1000)
                 }
                 onError={handleVideoError}
               />
