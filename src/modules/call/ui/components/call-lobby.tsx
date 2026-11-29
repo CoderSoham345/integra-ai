@@ -59,13 +59,13 @@ const AudioLevelMeter = ({
   mediaStream,
   isMuted,
 }: {
-  mediaStream: MediaStream;
+  mediaStream?: MediaStream | null;
   isMuted: boolean;
 }) => {
   const [level, setLevel] = useState(0);
 
   useEffect(() => {
-    if (isMuted || mediaStream.getAudioTracks().length === 0) {
+    if (!mediaStream || isMuted || mediaStream.getAudioTracks().length === 0) {
       setLevel(0);
       return;
     }
