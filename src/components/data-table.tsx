@@ -9,6 +9,8 @@ import {
 
 import {
   Table,
+  TableHeader,
+  TableHead,
   TableBody,
   TableCell,
   TableRow,
@@ -36,6 +38,22 @@ export function DataTable<TData, TValue>({
   return (
     <div className="overflow-hidden rounded-lg border bg-background">
       <Table>
+        <TableHeader>
+          {table.getHeaderGroups().map((headerGroup) => (
+            <TableRow key={headerGroup.id}>
+              {headerGroup.headers.map((header) => (
+                <TableHead key={header.id} colSpan={header.colSpan}>
+                  {header.isPlaceholder
+                    ? null
+                    : flexRender(
+                        header.column.columnDef.header,
+                        header.getContext()
+                      )}
+                </TableHead>
+              ))}
+            </TableRow>
+          ))}
+        </TableHeader>
         <TableBody>
           {table.getRowModel().rows?.length ? (
             table.getRowModel().rows.map((row) => (
@@ -58,7 +76,7 @@ export function DataTable<TData, TValue>({
                 colSpan={table.getAllLeafColumns().length}
                 className="h-19 text-center text-muted-foreground"
               >
-                {emptyMessage}
+{emptyMessage}
               </TableCell>
             </TableRow>
           ) : null}
