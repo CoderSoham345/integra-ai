@@ -48,9 +48,17 @@ jobs:
           gh_retry pr edit "$PR" --repo "$REPO" \
             --add-label "wocs"
 
+          # Labels already on the PR. A mentor may have changed the level by hand,
+          # and this workflow re-runs on every push, so never override that choice.
+          PR_LABELS=$(gh_retry pr view "$PR" --repo "$REPO" --json labels --jq '.labels[].name')
+          HAS_LEVEL=false
+          if printf '%s\n' "$PR_LABELS" | grep -Eq '^level [123]$'; then
+            HAS_LEVEL=true
+          fi
+
           # Extract linked issue number
           ISSUE=$(printf '%s' "$BODY" |
-            grep -Eio '(close[sd]?|fix(e[sd])?|resolve[sd]?) #[0-9]+' |
+            grep -Eio '(close[sd]?|fix(e[sd])?|resolve[sd]?):? #[0-9]+' |
             grep -Eo '[0-9]+' |
             head -n 1 || true)
 
@@ -63,8 +71,12 @@ jobs:
 
           ISSUE_DATA=$(gh_retry api "repos/$REPO/issues/$ISSUE")
 
-          # Read all labels attached to the linked issue
-          LABELS=$(echo "$ISSUE_DATA" | jq -r '[.labels[].name] | join(",")')
+          # Read the labels attached to the linked issue. If the PR already has a
+          # level label, skip the issue's level labels so levels never stack.
+          LABELS=$(echo "$ISSUE_DATA" | jq -r --argjson has_level "$HAS_LEVEL" '
+            [.labels[].name
+              | select(($has_level | not) or (test("^level [123]$") | not))
+            ] | join(",")')
 
           if [[ -n "$LABELS" ]]; then
             gh_retry pr edit "$PR" --repo "$REPO" \
