@@ -47,7 +47,7 @@ export const columns: ColumnDef<MeetingGetMany[number]>[] = [
             <Link
               href={`/agents/${row.original.agent.id}`}
               onClick={(e) => e.stopPropagation()}
-              className="inline-flex items-center gap-x-2 min-w-0 text-sm text-muted-foreground hover:text-foreground hover:underline transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+              className="inline-flex items-center gap-x-2 min-w-0 text-sm text-muted-foreground hover:text-foreground hover:underline transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary rounded-sm"
             >
               <span className="max-w-[200px] truncate capitalize">
                 {row.original.agent.name}
