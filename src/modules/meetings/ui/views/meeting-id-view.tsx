@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "sonner";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -37,6 +38,11 @@ export const MeetingIdView = ({ meetingId }: Props) => {
     "The following action will remove this meeting"
   );
 
+  const [CancelConfirmation, confirmCancel] = useConfirm(
+    "Cancel meeting?",
+    "Are you sure you want to cancel this upcoming meeting?"
+  );
+
   const { data } = useSuspenseQuery(
     trpc.meetings.getOne.queryOptions({ id: meetingId })
   );
@@ -50,6 +56,31 @@ export const MeetingIdView = ({ meetingId }: Props) => {
       },
     })
   );
+
+  const cancelMeeting = useMutation(
+    trpc.meetings.cancel.mutationOptions({
+      onSuccess: async () => {
+        toast.success("Meeting cancelled successfully");
+        await Promise.all([
+          queryClient.invalidateQueries(
+            trpc.meetings.getOne.queryOptions({ id: meetingId })
+          ),
+          queryClient.invalidateQueries(trpc.meetings.getMany.queryOptions({})),
+        ]);
+      },
+      onError: (error) => {
+        toast.error(error.message);
+      },
+    })
+  );
+
+  const handleCancelMeeting = async () => {
+    const ok = await confirmCancel();
+
+    if (!ok) return;
+
+    await cancelMeeting.mutateAsync({ id: meetingId });
+  };
 
   const handleRemoveMeeting = async () => {
     const ok = await confirmRemove();
@@ -67,7 +98,10 @@ export const MeetingIdView = ({ meetingId }: Props) => {
 
   return (
     <>
-      <RemoveMeetingConfirmation />
+const [RemoveMeetingConfirmation, confirmRemove] = useConfirm(
+  "Are you sure?",
+  "The following action will remove this meeting"
+); main
       <UpdateMeetingDialog
         open={updateMeetingDialogOpen}
         onOpenChange={setUpdateMeetingDialogOpen}
@@ -87,8 +121,8 @@ export const MeetingIdView = ({ meetingId }: Props) => {
         {isUpcoming && (
           <UpcomingState
             meetingId={meetingId}
-            onCancelMeeting={() => {}}
-            isCancelling={false}
+            onCancelMeeting={handleCancelMeeting}
+            isCancelling={cancelMeeting.isPending}
           />
         )}
       </div>
