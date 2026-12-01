@@ -9,7 +9,7 @@ import {
   AgentsFilterState,
 } from "../../../../lib/filters";
 import { getClampedPage } from "../../../../components/data-pagination";
-import { DEFAULT_PAGE } from "@/constants";
+import { DEFAULT_PAGE } from "../../../../constants";
 import { MeetingStatus } from "../../types";
 
 describe("Meetings clear filters helpers", () => {
