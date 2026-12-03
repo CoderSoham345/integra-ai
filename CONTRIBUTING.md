@@ -10,6 +10,7 @@ Integra.AI is an AI-powered video meeting platform. It combines real-time video 
 - [Before you start](#before-you-start)
 - [Finding an issue](#finding-an-issue)
 - [Set up the project](#set-up-the-project)
+- [Environment Configuration & Troubleshooting](#environment-configuration--troubleshooting)
 - [Meeting Event and Summary Processing Lifecycle](#meeting-event-and-summary-processing-lifecycle)
 - [Development guidelines](#development-guidelines)
 - [Working on an issue](#working-on-an-issue)
@@ -148,6 +149,90 @@ npm run db:studio
 ```
 
 Use database commands only when your assigned task requires them. Be careful to use a development database—not production data.
+
+## Environment Configuration & Troubleshooting
+
+### Environment files and dependency installation
+
+Use the tracked [`env.example`](env.example) as the source of variable names and copy it to `.env.local`:
+
+**Windows PowerShell**
+
+```powershell
+Copy-Item .\env.example .env.local
+```
+
+**macOS / Linux**
+
+```bash
+cp env.example .env.local
+```
+
+Replace placeholders with your own development values. Next.js loads `.env.local` when running `npm run dev`; restart the development server after changing environment values. This repository declares React 19 and documents `--legacy-peer-deps` for dependency peer conflicts. Install with:
+
+```bash
+npm install --legacy-peer-deps
+```
+
+Keep `.env.local` private and check `git status` before staging files. The current `.gitignore` does not exclude environment files, so make sure `.env.local` is not staged. Do not commit credentials. Only the Stream client API keys prefixed with `NEXT_PUBLIC_` are intended for browser code; never add secrets to a `NEXT_PUBLIC_*` variable.
+
+### Neon database URL, pooling, and SSL
+
+The database client is Drizzle with `drizzle-orm/neon-http`, and both it and `drizzle.config.ts` use `DATABASE_URL`. Copy the PostgreSQL URL from your Neon project. The checked-in template uses `postgresql://USER:PASSWORD@HOST/DATABASE?sslmode=require`; retain the SSL setting from the Neon-provided URL and URL-encode special characters in credentials as required by a connection URL.
+
+Neon provides direct and pooled connection URLs. The application code does not create a `pg.Pool`, set pool sizes, or configure pool options; use the Neon URL recommended for the Neon serverless HTTP driver and do not append undocumented pool parameters. For schema setup, run `npm run db:push` against a development database.
+
+Next.js reads `.env.local`, but `drizzle.config.ts` imports `dotenv/config`, which reads `.env` by default. Therefore, for Drizzle CLI commands, make `DATABASE_URL` available in the shell:
+
+**Windows PowerShell**
+
+```powershell
+$env:DATABASE_URL = "postgresql://USER:PASSWORD@HOST/DATABASE?sslmode=require"
+npm run db:push
+```
+
+**macOS / Linux**
+
+```bash
+DATABASE_URL='postgresql://USER:PASSWORD@HOST/DATABASE?sslmode=require' npm run db:push
+```
+
+Replace the example with your own URL; do not paste a real connection string into source control, documentation, or public logs.
+
+### GitHub and Google OAuth
+
+The providers are configured in [`src/lib/auth.ts`](src/lib/auth.ts). Set both provider variables in `.env.local` only for the sign-in provider you intend to use; otherwise, the app's email-and-password authentication remains available.
+
+Register these exact default local callback URLs:
+
+| Provider | Authorized callback URL |
+|---|---|
+| GitHub | `http://localhost:3000/api/auth/callback/github` |
+| Google | `http://localhost:3000/api/auth/callback/google` |
+
+- **GitHub:** In [GitHub Developer Settings](https://github.com/settings/developers), open **OAuth Apps**, select or create the app, and set its **Authorization callback URL** to the matching URL above. Copy its client ID and generate/copy the secret into `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`.
+- **Google:** In [Google Cloud Console](https://console.cloud.google.com/), open **APIs & Services > Credentials**, select or create the OAuth 2.0 Client ID, and add the matching URL under **Authorized redirect URIs**. Copy its client ID and secret into `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+
+The callback must match exactly: protocol, hostname, port, path, and provider. Do not register a callback for a provider whose credentials are not configured.
+
+### Localhost port conflicts
+
+The default app URL is `http://localhost:3000`. If that port is occupied and Next.js starts on port 3001, use `http://localhost:3001` as the application URL and update `BETTER_AUTH_URL` and `NEXT_PUBLIC_APP_URL` in `.env.local`. Also update each enabled provider's registered callback to the actual origin:
+
+- GitHub: `http://localhost:3001/api/auth/callback/github`
+- Google: `http://localhost:3001/api/auth/callback/google`
+
+Restart Next.js after changing the environment file. OAuth redirects will fail if the provider dashboard's callback does not match the application URL and callback route.
+
+### Common authentication and database errors
+
+| Symptom | Checks |
+|---|---|
+| OAuth reports `redirect_uri_mismatch` or returns to an error page | Confirm the callback is registered under the correct GitHub OAuth App or Google OAuth client and matches the actual protocol, hostname, port, and callback path. Check both the client ID and secret belong to that same provider app. |
+| OAuth provider is unavailable or sign-in fails before redirect | Confirm both provider variables are present and non-empty in `.env.local`, that they are spelled exactly as in `env.example`, and that Next.js was restarted after editing. |
+| Authentication callback fails or uses the wrong host/port | Set `BETTER_AUTH_URL` to the actual app origin, then align the provider's registered callback URL with that origin. |
+| Database connection fails during app startup or `db:push` | Verify `DATABASE_URL` is the complete Neon PostgreSQL URL for the intended database, credentials are current, the hostname/database are copied correctly, and the URL retains Neon’s SSL requirement. For Drizzle commands, ensure the variable is set in the shell; `.env.local` is not loaded by `dotenv/config`. |
+| Database connection URL is rejected | Check URL encoding for special characters in the username or password and use the exact connection string from Neon rather than adding unsupported pool options. |
 
 ## Meeting Event and Summary Processing Lifecycle
 
