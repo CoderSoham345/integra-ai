@@ -110,13 +110,27 @@ npm install --legacy-peer-deps
 
 ### Start development servers
 
+Start the Next.js app:
+
 ```bash
 npm run dev
-npm run dev:webhook
-npx inngest-cli@latest dev
 ```
 
-The webhook command requires the ngrok static domain configured in `package.json`. The Inngest development server is needed when working with Inngest workflows.
+For local Stream webhook testing, ngrok is required because Stream must send requests to a publicly reachable HTTPS URL; it cannot reach your local `localhost` address. With the app running on port `3000`, start a tunnel in another terminal:
+
+```bash
+ngrok http 3000
+```
+
+Copy ngrok's HTTPS forwarding URL and configure the Stream Dashboard endpoint as `https://<ngrok-domain>/api/webhook`. The tunnel URL may change when restarted, so update the dashboard endpoint when it does.
+
+The `npm run dev:webhook` script runs `node init` and starts ngrok on port `3000` using the static domain configured in `package.json`. Replace that domain with your own ngrok static domain before using the script; it does not start the Next.js app. See [Stream Webhook & Local Tunneling Setup](CONTRIBUTING.md#stream-webhook--local-tunneling-setup) for prerequisites, supported events, security details, and troubleshooting.
+
+When testing Inngest workflows locally, start the Inngest development server separately:
+
+```bash
+npx inngest-cli@latest dev
+```
 
 ### Additional Commands
 
@@ -129,8 +143,6 @@ npm run db:studio
 npm run build
 npm run start
 ```
-
-For `dev:webhook` to work, configure your own ngrok static domain in the `dev:webhook` script in `package.json`.
 
 ## 📦 Installation
 
