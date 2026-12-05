@@ -10,7 +10,7 @@ Integra.AI is an AI-powered video meeting platform. It combines real-time video 
 - [Before you start](#before-you-start)
 - [Finding an issue](#finding-an-issue)
 - [Set up the project](#set-up-the-project)
-- [Environment Configuration & Troubleshooting](#environment-configuration--troubleshooting)
+- [Stream Webhook & Local Tunneling Setup](#stream-webhook--local-tunneling-setup)
 - [Meeting Event and Summary Processing Lifecycle](#meeting-event-and-summary-processing-lifecycle)
 - [Development guidelines](#development-guidelines)
 - [Working on an issue](#working-on-an-issue)
@@ -137,7 +137,7 @@ npm run dev:webhook
 npx inngest-cli@latest dev
 ```
 
-Only run the webhook command after configuring the ngrok URL as described in the README. You do not need every external integration running to work on an unrelated UI or documentation issue.
+See [Stream Webhook & Local Tunneling Setup](#stream-webhook--local-tunneling-setup) for ngrok and Stream webhook configuration. You do not need every external integration running to work on an unrelated UI or documentation issue.
 
 ### 5. Database commands
 
@@ -150,89 +150,107 @@ npm run db:studio
 
 Use database commands only when your assigned task requires them. Be careful to use a development database—not production data.
 
-## Environment Configuration & Troubleshooting
+## Stream Webhook & Local Tunneling Setup
 
-### Environment files and dependency installation
+The application receives Stream webhooks with HTTP `POST` requests at `/api/webhook`. For local testing, Stream needs a publicly reachable HTTPS address that forwards to the Next.js server on port `3000`.
 
-Use the tracked [`env.example`](env.example) as the source of variable names and copy it to `.env.local`:
+### Prerequisites
 
-**Windows PowerShell**
+- A Stream account and development application with the Video and/or Chat product enabled for the events you want to test.
+- The ngrok CLI installed and authenticated. Install it using [ngrok's official setup guide](https://ngrok.com/docs/getting-started/).
+- A local `.env.local` created from [`env.example`](env.example), with the values for the paths you plan to exercise:
 
-```powershell
-Copy-Item .\env.example .env.local
-```
-
-**macOS / Linux**
-
-```bash
-cp env.example .env.local
-```
-
-Replace placeholders with your own development values. Next.js loads `.env.local` when running `npm run dev`; restart the development server after changing environment values. This repository declares React 19 and documents `--legacy-peer-deps` for dependency peer conflicts. Install with:
-
-```bash
-npm install --legacy-peer-deps
-```
-
-Keep `.env.local` private and check `git status` before staging files. The current `.gitignore` does not exclude environment files, so make sure `.env.local` is not staged. Do not commit credentials. Only the Stream client API keys prefixed with `NEXT_PUBLIC_` are intended for browser code; never add secrets to a `NEXT_PUBLIC_*` variable.
-
-### Neon database URL, pooling, and SSL
-
-The database client is Drizzle with `drizzle-orm/neon-http`, and both it and `drizzle.config.ts` use `DATABASE_URL`. Copy the PostgreSQL URL from your Neon project. The checked-in template uses `postgresql://USER:PASSWORD@HOST/DATABASE?sslmode=require`; retain the SSL setting from the Neon-provided URL and URL-encode special characters in credentials as required by a connection URL.
-
-Neon provides direct and pooled connection URLs. The application code does not create a `pg.Pool`, set pool sizes, or configure pool options; use the Neon URL recommended for the Neon serverless HTTP driver and do not append undocumented pool parameters. For schema setup, run `npm run db:push` against a development database.
-
-Next.js reads `.env.local`, but `drizzle.config.ts` imports `dotenv/config`, which reads `.env` by default. Therefore, for Drizzle CLI commands, make `DATABASE_URL` available in the shell:
-
-**Windows PowerShell**
-
-```powershell
-$env:DATABASE_URL = "postgresql://USER:PASSWORD@HOST/DATABASE?sslmode=require"
-npm run db:push
-```
-
-**macOS / Linux**
-
-```bash
-DATABASE_URL='postgresql://USER:PASSWORD@HOST/DATABASE?sslmode=require' npm run db:push
-```
-
-Replace the example with your own URL; do not paste a real connection string into source control, documentation, or public logs.
-
-### GitHub and Google OAuth
-
-The providers are configured in [`src/lib/auth.ts`](src/lib/auth.ts). Set both provider variables in `.env.local` only for the sign-in provider you intend to use; otherwise, the app's email-and-password authentication remains available.
-
-Register these exact default local callback URLs:
-
-| Provider | Authorized callback URL |
+| Variable | Used for |
 |---|---|
-| GitHub | `http://localhost:3000/api/auth/callback/github` |
-| Google | `http://localhost:3000/api/auth/callback/google` |
+| `DATABASE_URL` | Looking up and updating meetings and agents. |
+| `NEXT_PUBLIC_STREAM_VIDEO_API_KEY` | Initializing the server-side Stream Video client used by webhook verification and Video operations. |
+| `STREAM_VIDEO_SECRET_KEY` | Initializing that client and verifying webhook signatures. |
+| `OPENAI_API_KEY` | Connecting the live agent on `call.session_started` and generating Ask AI replies for `message.new`. |
+| `NEXT_PUBLIC_STREAM_CHAT_API_KEY` | Initializing the Stream Chat client for `message.new` replies. |
+| `STREAM_CHAT_SECRET_KEY` | Server-side Stream Chat operations for `message.new` replies. |
 
-- **GitHub:** In [GitHub Developer Settings](https://github.com/settings/developers), open **OAuth Apps**, select or create the app, and set its **Authorization callback URL** to the matching URL above. Copy its client ID and generate/copy the secret into `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`.
-- **Google:** In [Google Cloud Console](https://console.cloud.google.com/), open **APIs & Services > Credentials**, select or create the OAuth 2.0 Client ID, and add the matching URL under **Authorized redirect URIs**. Copy its client ID and secret into `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+`message.new` requires the Chat and OpenAI values in addition to the database and Video values. Transcription summary processing also requires the local Inngest development server. Keep server secrets in `.env.local`; never put them in `NEXT_PUBLIC_*` variables or documentation.
 
-The callback must match exactly: protocol, hostname, port, path, and provider. Do not register a callback for a provider whose credentials are not configured.
+`INNGEST_SIGNING_KEY` is also present in `env.example` for Inngest configuration; it is not used to verify Stream webhook signatures. Follow the local Inngest setup for the workflow you are testing.
 
-### Localhost port conflicts
+Authenticate ngrok once with the authtoken from your ngrok account:
 
-The default app URL is `http://localhost:3000`. If that port is occupied and Next.js starts on port 3001, use `http://localhost:3001` as the application URL and update `BETTER_AUTH_URL` and `NEXT_PUBLIC_APP_URL` in `.env.local`. Also update each enabled provider's registered callback to the actual origin:
+```bash
+ngrok config add-authtoken <YOUR_NGROK_AUTHTOKEN>
+```
 
-- GitHub: `http://localhost:3001/api/auth/callback/github`
-- Google: `http://localhost:3001/api/auth/callback/google`
+Do not commit or share the authtoken.
 
-Restart Next.js after changing the environment file. OAuth redirects will fail if the provider dashboard's callback does not match the application URL and callback route.
+### Starting the local tunnel
 
-### Common authentication and database errors
+Start Next.js in one terminal:
 
-| Symptom | Checks |
+```bash
+npm run dev
+```
+
+In another terminal, run:
+
+```bash
+ngrok http 3000
+```
+
+Copy the `https://...` forwarding address shown by ngrok. It is the public base URL for your local application; use it as the host in the Stream endpoint below.
+
+The repository's `npm run dev:webhook` script runs `node init` and then starts ngrok on port `3000` with an explicit `--url` static-domain option. The script does not start Next.js. Its configured domain is not portable to other ngrok accounts: replace the option's domain in `package.json` with a static domain assigned to your own ngrok account before using that script. Alternatively, use `ngrok http 3000` directly to get the forwarding URL for the current tunnel session.
+
+### Stream Dashboard configuration
+
+In the Stream Dashboard, open your development application and configure its webhook destination under the app's **Webhooks** settings. Set the endpoint to:
+
+```text
+https://<ngrok-domain>/api/webhook
+```
+
+Replace `<ngrok-domain>` with the HTTPS forwarding host from ngrok (without adding a second scheme). Select the events your test needs from the supported list below. The destination must use the same domain that currently forwards to port `3000`.
+
+### Webhook events
+
+The route is implemented in [`src/app/api/webhook/route.ts`](src/app/api/webhook/route.ts). It has branches for these six event names:
+
+| Event | Application behavior |
 |---|---|
-| OAuth reports `redirect_uri_mismatch` or returns to an error page | Confirm the callback is registered under the correct GitHub OAuth App or Google OAuth client and matches the actual protocol, hostname, port, and callback path. Check both the client ID and secret belong to that same provider app. |
-| OAuth provider is unavailable or sign-in fails before redirect | Confirm both provider variables are present and non-empty in `.env.local`, that they are spelled exactly as in `env.example`, and that Next.js was restarted after editing. |
-| Authentication callback fails or uses the wrong host/port | Set `BETTER_AUTH_URL` to the actual app origin, then align the provider's registered callback URL with that origin. |
-| Database connection fails during app startup or `db:push` | Verify `DATABASE_URL` is the complete Neon PostgreSQL URL for the intended database, credentials are current, the hostname/database are copied correctly, and the URL retains Neon’s SSL requirement. For Drizzle commands, ensure the variable is set in the shell; `.env.local` is not loaded by `dotenv/config`. |
-| Database connection URL is rejected | Check URL encoding for special characters in the username or password and use the exact connection string from Neon rather than adding unsupported pool options. |
+| `call.session_started` | Reads `call.custom.meetingId`. If the meeting is eligible (not completed, active, cancelled, or processing), marks it active, records its start time, loads its agent, connects the agent to the Stream call through OpenAI Realtime, and applies the agent's saved instructions. |
+| `call.session_participant_left` | Gets the meeting ID from `call_cid` and ends the corresponding Stream Video call. |
+| `call.session_ended` | Reads `call.custom.meetingId`; if the meeting is active, changes it to processing and records its end time. |
+| `call.recording_ready` | Stores `call_recording.url` as the meeting's recording URL. |
+| `call.transcription_ready` | Stores `call_transcription.url` and sends Inngest a `meetings/processing` event to start transcript and summary processing. |
+| `message.new` | For a completed meeting's Chat channel, uses the meeting summary, optional transcript context, and recent messages to generate and post an Ask AI reply as the meeting's agent. It does not reply to a message sent by the agent itself. |
+
+All six events named in this guide are currently handled. Other event types have no dispatch branch: after passing the common signature check, they receive the route's `200` `{ "status": "ok" }` response but trigger no application behavior. A success response for an unrecognized event does not mean the event is supported.
+
+### Webhook security and responses
+
+- The route accepts `POST /api/webhook`; it reads the raw body and requires both `x-signature` and `x-api-key` headers.
+- The route does not use Better Auth or require a signed-in user session; its webhook checks are the headers and signature described here.
+- `x-signature` is checked with `streamVideo.verifyWebhook(body, signature)`. The `streamVideo` client is initialized in [`src/lib/stream-video.ts`](src/lib/stream-video.ts) with `NEXT_PUBLIC_STREAM_VIDEO_API_KEY` and the server-side `STREAM_VIDEO_SECRET_KEY`; the latter is the secret used by the SDK for webhook signature verification.
+- The route checks only that `x-api-key` is present. It does **not** compare its value with an environment variable or otherwise validate it.
+- If either header is missing, the route returns HTTP `400`. If signature verification fails, it returns HTTP `401` with `Invalid signature`—not HTTP `400`.
+- JSON parsing failures and event-specific missing required fields also return HTTP `400`. Meeting or agent lookups that fail in the branches that perform them return HTTP `404`.
+- The same Video verifier is used for every event, including `message.new`; the route does not use a separate Chat signature verifier. If Chat webhooks use a secret that produces a signature incompatible with `STREAM_VIDEO_SECRET_KEY`, this route rejects them with HTTP `401`.
+
+### ngrok free versus static domains
+
+A regular free ngrok tunnel can use an ephemeral forwarding URL that changes when the tunnel is restarted. When it changes, update the Stream Dashboard webhook endpoint to the new HTTPS URL and `/api/webhook` path; the old URL no longer forwards to the current tunnel.
+
+The `dev:webhook` script in `package.json` uses ngrok's `--url` option for a static domain. This repository supports that configuration, but the configured domain must be assigned to your ngrok account. Replace the script's domain with your own static domain; do not rely on a domain configured for another developer. With a static domain, the destination can remain unchanged while the tunnel is restarted.
+
+### Troubleshooting
+
+| Symptom / response | What to check |
+|---|---|
+| Invalid signature: HTTP `401` (the route does not return `400` for this case) | Confirm `x-signature` is present and the webhook is signed with the secret corresponding to `STREAM_VIDEO_SECRET_KEY`. For `message.new`, remember that the route also uses the Video verifier rather than a separate Chat verifier. |
+| Missing headers: HTTP `400` | Confirm both `x-signature` and `x-api-key` are included. The route checks the API-key header's presence, not whether its value matches a configured key. |
+| Meeting not found: HTTP `404` | For `call.session_started`, verify `call.custom.meetingId` identifies an eligible meeting. For transcription and Chat events, verify the extracted meeting/channel ID exists in the state those branches require. |
+| ngrok connection failure | Make sure ngrok is installed and authenticated, Next.js is listening on port `3000`, and the tunnel command is still running. |
+| Incorrect webhook URL | Use the current HTTPS forwarding host plus `/api/webhook`, and ensure the dashboard host matches the host in the running tunnel or the `dev:webhook` static-domain option. |
+| Incorrect Stream secrets | Check that `NEXT_PUBLIC_STREAM_VIDEO_API_KEY` and `STREAM_VIDEO_SECRET_KEY` belong to the intended Stream app. A bad signature secret causes verification to fail with HTTP `401`; an `x-api-key` value mismatch is not independently checked by this route. |
+| Events are not reaching the application | Check Stream's webhook delivery status/logs, the subscribed event name, the current ngrok forwarding URL, and that Next.js and ngrok are both running. Only the six listed event types have application behavior. |
 
 ## Meeting Event and Summary Processing Lifecycle
 

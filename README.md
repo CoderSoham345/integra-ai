@@ -139,11 +139,27 @@ cd integra-ai
 
 The project uses npm and declares React 19; install dependencies with the peer-dependency compatibility flag used by this repository:
 
+Start the Next.js app:
+
 ```bash
-npm install --legacy-peer-deps
+npm run dev
 ```
 
-### Configure the database
+For local Stream webhook testing, ngrok is required because Stream must send requests to a publicly reachable HTTPS URL; it cannot reach your local `localhost` address. With the app running on port `3000`, start a tunnel in another terminal:
+
+```bash
+ngrok http 3000
+```
+
+Copy ngrok's HTTPS forwarding URL and configure the Stream Dashboard endpoint as `https://<ngrok-domain>/api/webhook`. The tunnel URL may change when restarted, so update the dashboard endpoint when it does.
+
+The `npm run dev:webhook` script runs `node init` and starts ngrok on port `3000` using the static domain configured in `package.json`. Replace that domain with your own ngrok static domain before using the script; it does not start the Next.js app. See [Stream Webhook & Local Tunneling Setup](CONTRIBUTING.md#stream-webhook--local-tunneling-setup) for prerequisites, supported events, security details, and troubleshooting.
+
+When testing Inngest workflows locally, start the Inngest development server separately:
+
+```bash
+npx inngest-cli@latest dev
+```
 
 Set `DATABASE_URL` to your Neon PostgreSQL connection string in `.env.local` for the application. Use the URL supplied by Neon, including its SSL configuration (the template uses `sslmode=require`). The application uses the Neon HTTP driver and does not configure a `pg.Pool` or application-level pool size.
 
@@ -157,9 +173,7 @@ Start the local development server:
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). Confirm the page loads and the terminal reports that Next.js is ready. If port 3000 is occupied, Next.js may select another port; update `BETTER_AUTH_URL`, `NEXT_PUBLIC_APP_URL`, and any OAuth redirect URI to match the port in use.
-
-### Optional integration development servers
+## 📦 Installation
 
 Only run these when working on webhooks or Inngest workflows:
 
