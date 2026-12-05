@@ -52,63 +52,92 @@ src/
 
 ## ⚙️ Environment Variables
 
-The repository includes an `env.example` template in the project root.
+The repository includes an [`env.example`](env.example) template in the project root. Copy it to `.env.local`:
 
-Create your local `.env.local` file by copying the template.
-
-**Windows PowerShell:**
+**Windows PowerShell**
 
 ```powershell
 Copy-Item .\env.example .env.local
 ```
 
-**macOS / Linux:**
+**macOS / Linux**
 
 ```bash
 cp env.example .env.local
 ```
 
-Update the placeholders in `.env.local` with your own development credentials.
+Replace placeholders with your own development values. Next.js loads `.env.local` when running the application. Do not commit this file or put secrets in `NEXT_PUBLIC_*` variables.
 
-### Environment variable reference
+### Core variables
 
-| Variable | Purpose |
+These are required for the application or the named feature. Configure Stream and OpenAI credentials when using those integrations.
+
+| Variable | Requirement and purpose | Where to get it / expected value |
+|---|---|---|
+| `DATABASE_URL` | Required. Connects the application and Drizzle to PostgreSQL for application data. | Copy a PostgreSQL connection URL from your Neon project. The template shows the `postgresql://USER:PASSWORD@HOST/DATABASE?sslmode=require` form; retain the SSL requirement. |
+| `BETTER_AUTH_SECRET` | Required for authentication; used by Better Auth to sign/authenticate sessions. | Generate a long, random secret for local development. The template value is only a placeholder. |
+| `BETTER_AUTH_URL` | Required for authentication; the base URL of this app. | Set to an absolute local URL, normally `http://localhost:3000`. If the app uses another port, use that origin instead. |
+| `OPENAI_API_KEY` | Required for the AI meeting agent and OpenAI-powered summary processing. | Create an API key in your OpenAI account; treat it as a server-side secret. |
+| `NEXT_PUBLIC_STREAM_VIDEO_API_KEY` | Required for Stream Video meetings; public client API key. | Copy the API key for your Stream app. The `NEXT_PUBLIC_` prefix makes this value available in browser code. |
+| `STREAM_VIDEO_SECRET_KEY` | Required for server-side Stream Video operations, including token generation and webhook signature verification. | Copy the matching server-side secret for the same Stream app. Keep it private. |
+| `NEXT_PUBLIC_STREAM_CHAT_API_KEY` | Required for the Stream Chat client. | Copy the API key for the Stream app; this value is exposed to browser code. |
+| `STREAM_CHAT_SECRET_KEY` | Required for server-side Stream Chat operations and token generation. | Copy the matching server-side secret for the same Stream app. Keep it private. |
+
+The app's database client uses Drizzle's Neon HTTP driver. `drizzle.config.ts` uses `dotenv/config`, which reads `.env` by default rather than Next.js's `.env.local`. For Drizzle CLI commands such as `npm run db:push` and `npm run db:studio`, make `DATABASE_URL` available in the shell:
+
+**Windows PowerShell**
+
+```powershell
+$env:DATABASE_URL = "postgresql://USER:PASSWORD@HOST/DATABASE?sslmode=require"
+npm run db:push
+```
+
+**macOS / Linux**
+
+```bash
+DATABASE_URL='postgresql://USER:PASSWORD@HOST/DATABASE?sslmode=require' npm run db:push
+```
+
+Use your own Neon URL in place of the example. This command applies the Drizzle schema to the database; use a development database, not production data.
+
+### Optional OAuth variables
+
+OAuth is optional if you use the application's email-and-password sign-in instead. To enable either social sign-in provider, configure both variables for that provider in [`src/lib/auth.ts`](src/lib/auth.ts).
+
+| Variable | Requirement and purpose | Where to get it / expected value |
+|---|---|---|
+| `GITHUB_CLIENT_ID` | Optional; identifies the GitHub OAuth app used for GitHub sign-in. | Create an OAuth App in GitHub Developer Settings and copy its client ID. |
+| `GITHUB_CLIENT_SECRET` | Optional; secret used by the GitHub OAuth app for sign-in. | Generate/copy the secret for that same OAuth App; keep it private. |
+| `GOOGLE_CLIENT_ID` | Optional; identifies the Google OAuth client used for Google sign-in. | Create an OAuth client in Google Cloud Console and copy its client ID. |
+| `GOOGLE_CLIENT_SECRET` | Optional; secret used by the Google OAuth client for sign-in. | Copy the secret for that same OAuth client; keep it private. |
+
+The registered callback URLs for the default local port are `http://localhost:3000/api/auth/callback/github` and `http://localhost:3000/api/auth/callback/google`. See [Environment Configuration & Troubleshooting](CONTRIBUTING.md#environment-configuration--troubleshooting) for provider dashboard locations and port guidance.
+
+### Other entries in `env.example`
+
+| Variable | Status and purpose |
 |---|---|
-| `DATABASE_URL` | Neon / PostgreSQL connection string |
-| `BETTER_AUTH_SECRET` | Better Auth signing secret |
-| `BETTER_AUTH_URL` | Authentication application URL |
-| `GITHUB_CLIENT_ID` | GitHub OAuth client ID |
-| `GITHUB_CLIENT_SECRET` | GitHub OAuth client secret |
-| `GOOGLE_CLIENT_ID` | Google OAuth client ID |
-| `GOOGLE_CLIENT_SECRET` | Google OAuth client secret |
-| `STREAM_API_KEY` | Stream API key |
-| `STREAM_API_SECRET` | Stream API secret |
-| `NEXT_PUBLIC_STREAM_VIDEO_API_KEY` | Public Stream Video client key |
-| `STREAM_VIDEO_SECRET_KEY` | Stream Video server secret |
-| `NEXT_PUBLIC_STREAM_CHAT_API_KEY` | Public Stream Chat client key |
-| `STREAM_CHAT_SECRET_KEY` | Stream Chat server secret |
-| `OPENAI_API_KEY` | OpenAI API key |
-| `INNGEST_SIGNING_KEY` | Inngest signing key |
-| `NEXT_PUBLIC_APP_URL` | Public application URL |
-
-Configure credentials for the services and integrations you intend to use. OAuth credentials are needed when setting up their respective sign-in integrations.
+| `NEXT_PUBLIC_APP_URL` | Supporting setting for server-side tRPC requests; set it to the application origin (normally `http://localhost:3000`) and update it when using a different port. |
+| `INNGEST_SIGNING_KEY` | Optional template entry for Inngest signing; it is not directly read by application source. The local Inngest development workflow is documented below. |
+| `STREAM_API_KEY` and `STREAM_API_SECRET` | Optional but unused by the current application source. The Video- and Chat-specific variables above are the ones used by the app. |
 
 **Security notes:**
 - Variables prefixed with `NEXT_PUBLIC_` are exposed to the browser. Use them only for public values.
 - Never expose server secrets, API secrets, database credentials, or signing keys through `NEXT_PUBLIC_` variables.
-- Keep `.env.local` private and never commit it to Git.
+- Keep `.env.local` private and never commit it to Git. The current `.gitignore` does not exclude environment files, so check `git status` before staging files and make sure `.env.local` is not included in a commit.
 
 ## 🚀 Development Flow
 
-### Install dependencies
+### Prerequisites and dependency installation
 
-Use `--legacy-peer-deps` for React 19 compatibility.
+Install Git, Node.js, and npm. Clone the repository and enter its directory:
 
 ```bash
-npm install --legacy-peer-deps
+git clone https://github.com/shashankkshyp/integra-ai.git
+cd integra-ai
 ```
 
-### Start development servers
+The project uses npm and declares React 19; install dependencies with the peer-dependency compatibility flag used by this repository:
 
 Start the Next.js app:
 
@@ -132,37 +161,38 @@ When testing Inngest workflows locally, start the Inngest development server sep
 npx inngest-cli@latest dev
 ```
 
-### Additional Commands
+Set `DATABASE_URL` to your Neon PostgreSQL connection string in `.env.local` for the application. Use the URL supplied by Neon, including its SSL configuration (the template uses `sslmode=require`). The application uses the Neon HTTP driver and does not configure a `pg.Pool` or application-level pool size.
 
-```bash
-# Database
-npm run db:push
-npm run db:studio
+Run `npm run db:push` with `DATABASE_URL` available in the shell as shown above to apply the Drizzle schema.
 
-# Production
-npm run build
-npm run start
-```
+### Start and verify the application
 
-## 📦 Installation
-
-Clone the repository and install dependencies.
-
-```bash
-git clone https://github.com/srnsksyp/integra-ai.git
-cd integra-ai
-npm install --legacy-peer-deps
-```
-
-## ▶️ Running the App
-
-Start the development server:
+Start the local development server:
 
 ```bash
 npm run dev
 ```
 
-Open your browser at http://localhost:3000.
+## 📦 Installation
+
+Only run these when working on webhooks or Inngest workflows:
+
+```bash
+npm run dev:webhook
+npx inngest-cli@latest dev
+```
+
+The webhook command requires the ngrok static domain configured in `package.json`. The Inngest development server is needed when working with Inngest workflows.
+
+### Additional Commands
+
+```bash
+npm run db:studio
+npm run build
+npm run start
+```
+
+For `dev:webhook` to work, configure your own ngrok static domain in the `dev:webhook` script in `package.json`.
 
 ## 🧠 How It Works
 
