@@ -33,6 +33,10 @@ export const meetingsRouter = createTRPCRouter({
     const token = streamChat.createToken(ctx.auth.user.id);
     await streamChat.upsertUser({
       id: ctx.auth.user.id,
+      name: ctx.auth.user.name,
+      image:
+        ctx.auth.user.image ??
+        generateAvatarUri({ seed: ctx.auth.user.name, variant: "initials" }),
       role: "admin",
     });
     return token;
