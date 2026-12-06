@@ -131,3 +131,4 @@ Open your browser at http://localhost:3000
 - Realtime AI: OpenAI Realtime API processes conversation live.
 - Automation: Inngest triggers post-meeting tasks (summaries, insights, etc.).
 - Storage: All data and transcripts are saved securely in the database.
+See [CONTRIBUTING.md](CONTRIBUTING.md#database-architecture--drizzle-orm), `drizzle.config.ts`, and `src/db/schema.ts` for the full schema reference, cascade deletion rules, `meetingStatus` enum values, and Drizzle/Neon workflow.
